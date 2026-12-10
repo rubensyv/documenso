@@ -17,6 +17,10 @@ build
 .DS_Store
 *.pem
 
+# Credential-Datei von google-github-actions/auth im Workspace: ohne diesen
+# Eintrag landet sie über COPY . . im Image und mit cache-to type=gha im Cache.
+gha-creds-*.json
+
 # debug
 npm-debug.log*
 yarn-debug.log*
