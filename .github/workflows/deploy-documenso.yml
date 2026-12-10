@@ -21,19 +21,26 @@ env:
   SERVICE_NAME: ${{ secrets.CLOUD_RUN_SERVICE }}
   PRODUCTION_URL: ${{ secrets.PRODUCTION_URL }}
 
-permissions:
-  contents: read
-  id-token: write
+# Rechte je Job: Nur build-and-deploy braucht das OIDC-Token. GCP nimmt es nur
+# für genau diese Datei auf main an (job_workflow_ref und repository_id in der
+# WIF-Bedingung); Actions sind auf Commit-SHAs gepinnt, damit ein verschobener
+# Tag keinen fremden Code mit dem Production-Token ausführt.
+permissions: {}
 
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Authenticate to GCP
-        uses: google-github-actions/auth@v2
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
         with:
           workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER_PRODUCTION }}
           service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
@@ -42,7 +49,7 @@ jobs:
           project_id: ${{ secrets.GCP_PROJECT_ID }}
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
 
       - name: Configure Docker for Artifact Registry
         run: gcloud auth configure-docker ${{ env.REGISTRY }} --quiet
@@ -53,7 +60,7 @@ jobs:
 
       - name: Build and push Docker image
         id: build
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           file: docker/Dockerfile
@@ -75,7 +82,7 @@ jobs:
       # Tag "preview". Freigabe: auf main mergen (normales Deploy).
       - name: Deploy to Cloud Run
         id: deploy
-        uses: google-github-actions/deploy-cloudrun@v2
+        uses: google-github-actions/deploy-cloudrun@251330ba9a8a34bfbc1622895f42e1d53fd14522 # v2.7.6
         with:
           service: ${{ env.SERVICE_NAME }}
           region: ${{ env.GCP_REGION }}
@@ -171,6 +178,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [build-and-deploy]
     if: failure()
+    permissions: {}
     steps:
       - name: Send Teams notification
         run: |
