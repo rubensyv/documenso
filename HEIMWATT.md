@@ -35,6 +35,7 @@ man in sechs Monaten zuerst aufschlägt.
 
 | Bereich | Dateien | Zweck | Prüfen nach Upstream-Merge |
 |---|---|---|---|
+| Abhängigkeiten | `package.json`, `apps/remix/package.json`, `packages/{lib,app-tests}/package.json`, `package-lock.json` | Sicherheitsupdates über den Upstream-Stand hinaus: Override `@prisma/config@6.19.3` → `effect`, Untergrenzen für `react-router`/`@react-router/*` und `vite`, gehobene transitive Pakete im Lockfile. | Lockfile ab Upstream-Stand neu auflösen (`npm install --package-lock-only`), danach fällt kein Paket unter die Fassung im bisherigen Fork-Lockfile |
 | Deploy | `.github/workflows/deploy-documenso.yml` | Push auf `main` → Image-Build → Cloud Run (Prod, kein Staging). `workflow_dispatch` mit Haken **preview** → Revision ohne Traffic unter Tag `preview`. Ziel und Konten kommen aus Repo-Secrets. | Läuft der Workflow noch durch? (`docker/Dockerfile`-Pfad, Build-Skript) |
 | Geführte Mobile-Signatur | `apps/remix/app/components/embed/heimwatt/guided-signing-bar.tsx`, `packages/lib/heimwatt/guided-signing.ts` (+ `.test.ts`) | Unter `md` ersetzt eine Leiste mit drei Schritten (Unterschrift zeichnen → Feld x von n antippen → Abschließen) das aufklappbare Documenso-Widget; Auto-Scroll zum nächsten Feld. Desktop unverändert. | Embed auf dem Handy öffnen: Leiste sichtbar, drei Schritte durchlaufbar |
 | ↳ Einhängepunkt | `apps/remix/app/components/embed/embed-document-signing-page-v1.tsx` (Block `// heimWatt:`) | Rendert die Leiste, blendet das Widget unter `md` aus, wenn sie aktiv ist. | Merge-Konflikt hier möglich; Block nach dem Merge sinngemäß wieder einsetzen |
@@ -74,7 +75,8 @@ und `embedSigningWhiteLabel`.
 git fetch upstream --tags
 git switch -c chore/sync-vX.Y.Z origin/main
 git merge vX.Y.Z            # Konflikte erwartet in: embed-document-signing-page-v1.tsx,
-                            # signature-pad-dialog.tsx, pdf-viewer.tsx, ggf. web.po (de/en)
+                            # signature-pad-dialog.tsx, pdf-viewer.tsx, ggf. web.po (de/en),
+                            # package.json-Dateien und package-lock.json (Zeile „Abhängigkeiten")
 npm ci && (cd packages/prisma && npx prisma generate)
 (cd packages/lib && npx vitest run heimwatt)          # Schritt-Logik
 (cd apps/remix && npm run typecheck)
