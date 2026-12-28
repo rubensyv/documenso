@@ -151,9 +151,6 @@
   "overrides": {
     "lodash": "4.18.1",
     "brace-expansion@1": "^1.1.18",
-    "@prisma/config@6.19.3": {
-      "effect": "3.22.1"
-    },
     "fflate@0.7": "^0.7.5",
     "pdfjs-dist": "5.4.296",
     "postcss": "^8.5.19",
