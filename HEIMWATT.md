@@ -35,12 +35,12 @@ man in sechs Monaten zuerst aufschlägt.
 
 | Bereich | Dateien | Zweck | Prüfen nach Upstream-Merge |
 |---|---|---|---|
-| Abhängigkeiten | `package.json`, `apps/remix/package.json`, `package-lock.json` | Sicherheitsupdates über den Upstream-Stand hinaus: Untergrenzen für `react-router`/`@react-router/*` und `vite`, gehobene transitive Pakete im Lockfile. Bringt Upstream einen eigenen Override für dasselbe Paket, gilt seiner; ein spezifischerer Fork-Override würde ihn verdrängen. | Lockfile ab Upstream-Stand neu auflösen (`npm install --package-lock-only`), danach fällt kein Paket unter die Fassung im bisherigen Fork-Lockfile |
-| Deploy | `.github/workflows/deploy-documenso.yml` | Push auf `main` → Image-Build → Cloud Run (Prod, kein Staging). `workflow_dispatch` mit Haken **preview** → Revision ohne Traffic unter Tag `preview`. Ziel und Konten kommen aus Repo-Secrets. | Läuft der Workflow noch durch? (`docker/Dockerfile`-Pfad, Build-Skript) |
+| Abhängigkeiten | `package.json`, `apps/remix/package.json`, `package-lock.json` | Sicherheitsupdates über den Upstream-Stand hinaus: Untergrenzen für `react-router`/`@react-router/*` und `vite`, gehobene transitive Pakete im Lockfile. Bringt Upstream einen eigenen Override für dasselbe Paket, gilt seiner; ein spezifischerer Fork-Override würde ihn verdrängen. | Lockfile ab Upstream-Stand neu auflösen (`npm install --package-lock-only`), danach fällt kein Paket unter die Fassung im bisherigen Fork-Lockfile; `npm ls react-router --legacy-peer-deps=false` ohne `invalid` (`.npmrc` setzt `legacy-peer-deps`, npm meldet Peer-Konflikte sonst nicht) |
+| Deploy | `.github/workflows/deploy-documenso.yml`, `.dockerignore` (Block `gha-creds-*.json`) | Push auf `main` → Image-Build → Cloud Run (Prod, kein Staging). `workflow_dispatch` mit Haken **preview** → Revision ohne Traffic unter Tag `preview`. Ziel und Konten kommen aus Repo-Secrets. `.dockerignore` hält die Credential-Datei der GCP-Anmeldung aus dem Image. | Läuft der Workflow noch durch? (`docker/Dockerfile`-Pfad, Build-Skript); `gha-creds-*.json` steht noch in `.dockerignore` |
 | Geführte Mobile-Signatur | `apps/remix/app/components/embed/heimwatt/guided-signing-bar.tsx`, `packages/lib/heimwatt/guided-signing.ts` (+ `.test.ts`) | Unter `md` ersetzt eine Leiste mit drei Schritten (Unterschrift zeichnen → Feld x von n antippen → Abschließen) das aufklappbare Documenso-Widget; Auto-Scroll zum nächsten Feld. Desktop unverändert. | Embed auf dem Handy öffnen: Leiste sichtbar, drei Schritte durchlaufbar |
 | ↳ Einhängepunkt | `apps/remix/app/components/embed/embed-document-signing-page-v1.tsx` (Block `// heimWatt:`) | Rendert die Leiste, blendet das Widget unter `md` aus, wenn sie aktiv ist. | Merge-Konflikt hier möglich; Block nach dem Merge sinngemäß wieder einsetzen |
 | ↳ Signatur-Dialog | `packages/ui/primitives/signature-pad/signature-pad-dialog.tsx` (Props `open`/`onOpenChange`/`hideTrigger`) | Leiste öffnet das Pad von ihrem eigenen Knopf aus. Ohne die Props = Upstream-Verhalten. | Props noch vorhanden? Dialog-Block wurde in `const dialog` ausgelagert |
-| ↳ Übersetzungen | `packages/lib/translations/{de,en}/web.po` | Deutsche Texte der Leiste (9 Einträge, Quelle `guided-signing-bar.tsx`). | `npm run translate:compile` ohne Fehler; deutsche Texte im Embed sichtbar |
+| ↳ Übersetzungen | `packages/lib/translations/{de,en}/web.po` | Deutsche Texte der Leiste (10 Einträge mit Quelle `guided-signing-bar.tsx`). | `npm run translate:compile` ohne Fehler; deutsche Texte im Embed sichtbar |
 | Renderfehler-Signal | `packages/lib/heimwatt/render-failure.ts` (+ `.test.ts`), `apps/remix/app/components/embed/heimwatt/render-canary.ts`, `render-canary-pdf.ts`; Einhängepunkte in `pdf-viewer.tsx` (`// heimWatt:`) | Im Embed meldet der Viewer der Host-Seite per `postMessage`, wenn der Kunde Seiten ohne Inhalt sieht (siehe unten). Die Host-Seite zeigt dann Hinweis und Ausweg. | `(cd packages/lib && npx vitest run heimwatt)`; alle `heimWatt`-Blöcke in `pdf-viewer.tsx` noch vorhanden |
 
 ### Embed-Event `document-render-failed`
@@ -88,9 +88,14 @@ per `workflow_dispatch` + **preview** eine Revision ohne Traffic bauen und mit
 einem echten Embed-Link prüfen (Ablauf und Fallstricke im Betriebsrepo).
 Erst dann mergen.
 
+**Bringt das Release neue Migrationen mit, keine Preview:** `docker/start.sh`
+führt bei jedem Containerstart `prisma migrate deploy` aus, auch in der
+Preview-Revision. Die Schemaänderung würde damit schon vor dem Merge wirksam.
+
 ## Preview-Deploy
 
 Actions → „Deploy Documenso" → *Run workflow* → Branch wählen → Haken **preview**.
-Ergebnis: Revision ohne Traffic unter dem Tag `preview`; Prod bleibt unberührt,
-der nächste Push auf `main` gibt den Stand frei. Wie man die Preview testet und
+Ergebnis: Revision ohne Traffic unter dem Tag `preview`; Prod-Traffic bleibt
+unberührt; Migrationen laufen beim Start trotzdem (siehe oben). Der nächste
+Push auf `main` gibt den Stand frei. Wie man die Preview testet und
 was man dabei nicht tun darf, steht im Betriebsrepo.
